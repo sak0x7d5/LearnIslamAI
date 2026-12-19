@@ -18,7 +18,7 @@ def test_chainlit_uses_local_safe_defaults():
     assert config["features"]["spontaneous_file_upload"]["enabled"] is False
     assert config["features"]["spontaneous_file_upload"]["accept"] == ["text/plain"]
     assert config["UI"]["cot"] == "tool_call"
-    assert config["UI"]["custom_css"] == ("/public/stylesheet.css?v=0.1.0-answer-view-3")
+    assert config["UI"]["custom_css"] == ("/public/stylesheet.css?v=0.2.0-source-cards-1")
     assert config["project"]["persist_user_env"] is False
 
 
@@ -38,9 +38,11 @@ def test_app_uses_permissive_semantic_rendering_and_local_element_persistence():
     app_source = (ROOT / "src" / "app.py").read_text(encoding="utf-8")
 
     assert "IslamAIDataLayer(conninfo=DB_URL)" in app_source
-    assert "render_semantic_answer(final_answer, run.tool_artifacts)" in app_source
+    assert "render_semantic_answer(final_answer, known_citations)" in app_source
+    assert '[*run.tool_artifacts, *(cl.user_session.get("citations") or [])]' in app_source
     assert 'name="AnswerView"' in app_source
-    assert 'props={"blocks": rendered["blocks"]}' in app_source
+    assert '"blocks": rendered["blocks"],' in app_source
+    assert '"sources": rendered["sources"],' in app_source
     assert "validate_citation_markers" not in app_source
     assert "repair" not in _called_functions(app_source, "on_message")
 
@@ -48,11 +50,11 @@ def test_app_uses_permissive_semantic_rendering_and_local_element_persistence():
 def test_graph_prompt_allows_only_semantic_source_tags():
     graph_source = (ROOT / "src" / "core" / "graph.py").read_text(encoding="utf-8")
 
-    assert '<quran ref="SOURCE_ID">...</quran>' in graph_source
-    assert '<hadith ref="SOURCE_ID">...</hadith>' in graph_source
+    assert '<quran ref="Q-2-255"/>' in graph_source
+    assert '<hadith ref="SOURCE_ID">exact excerpt</hadith>' in graph_source
+    assert "never retype the text" in graph_source
     assert "do not emit any other HTML" in graph_source
     assert "ordinary Markdown" in graph_source
-    assert "Quote only the relevant portion" in graph_source
     assert "[[cite:" not in graph_source
     assert "make_validation_node" not in graph_source
     assert "gemini-3.1-flash-lite-preview" not in graph_source

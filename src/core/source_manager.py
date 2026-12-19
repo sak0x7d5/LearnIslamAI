@@ -65,6 +65,45 @@ class SourceManager:
                     names[str(key)] = name
         return names
 
+    def _source_data(self, metadata: dict[str, Any]) -> Any | None:
+        for source_value in (metadata.get("source_id"), metadata.get("source_file")):
+            if isinstance(source_value, str) and source_value:
+                source_path = self._resolve_source(source_value)
+                if source_path is not None:
+                    return self._read_json(str(source_path))
+        return None
+
+    def get_quran_context(
+        self,
+        metadata: dict[str, Any],
+        surah: int,
+        ayah: int,
+        radius: int = 2,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Return the verses just before and after one ayah of the same surah.
+
+        Read from the local corpus at render time, so "Show context" costs no
+        model tokens. Missing neighbours (start or end of a surah) are skipped.
+        """
+        data = self._source_data(metadata)
+        if isinstance(data, dict) and "quran" in data:
+            data = data.get("quran", {}).get("en.sahih", {})
+        if not isinstance(data, dict):
+            return [], []
+
+        def verse(number: int) -> dict[str, Any] | None:
+            entry = data.get(f"{surah}:{number}")
+            if not isinstance(entry, dict):
+                return None
+            text = entry.get("t") or entry.get("verse")
+            if not isinstance(text, str) or not text.strip():
+                return None
+            return {"number": number, "text": text.strip()}
+
+        before = [v for n in range(ayah - radius, ayah) if n > 0 and (v := verse(n))]
+        after = [v for n in range(ayah + 1, ayah + radius + 1) if (v := verse(n))]
+        return before, after
+
     def get_full_text(self, metadata: dict[str, Any]) -> str | None:
         # Stable corpus-relative IDs survive staging-directory promotion. Absolute
         # source_file is retained only as a legacy fallback for old local indexes.

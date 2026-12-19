@@ -559,17 +559,37 @@ async def _resume_knowledge_base_observer() -> None:
     await _ensure_knowledge_base(interactive_retry=False)
 
 
+MAX_REMEMBERED_CITATIONS = 60
+
+
 @cl.set_starters
 async def set_starters():
+    # One starter per kind of question IslamAI handles well: a well-known
+    # passage, a hadith theme, everyday guidance, and a history question.
     return [
+        cl.Starter(
+            label="Ayat al-Kursi and the verses after it",
+            message="Show me Ayat al-Kursi and the two verses after it, and explain their main themes.",
+            icon="/public/quran_icon.svg",
+        ),
+        cl.Starter(
+            label="Deeds are judged by intentions",
+            message="What do the Hadith collections say about intentions (niyyah) and how deeds are judged?",
+            icon="/public/starters/hadith.svg",
+        ),
+        cl.Starter(
+            label="Kindness to parents",
+            message="What do the Quran and Hadith teach about treating parents with kindness?",
+            icon="/public/starters/heart.svg",
+        ),
         cl.Starter(
             label="The Companion with doubled testimony",
             message=(
                 "Which Companion had his testimony counted as equal to two witnesses, "
                 "and how did that distinction matter during compilation of the Quran?"
             ),
-            icon="/public/quran_icon.svg",
-        )
+            icon="/public/starters/history.svg",
+        ),
     ]
 
 
@@ -672,7 +692,11 @@ async def on_message(message: cl.Message):
         ).send()
         return
 
-    rendered = render_semantic_answer(final_answer, run.tool_artifacts)
+    # Records retrieved earlier in this chat stay citable, because history keeps
+    # only the model's short reference tags rather than the full quoted text.
+    known_citations = [*run.tool_artifacts, *(cl.user_session.get("citations") or [])]
+    cl.user_session.set("citations", known_citations[:MAX_REMEMBERED_CITATIONS])
+    rendered = render_semantic_answer(final_answer, known_citations)
     fallback_markdown = rendered["fallback_markdown"]
     if not fallback_markdown:
         await cl.Message(
@@ -686,9 +710,16 @@ async def on_message(message: cl.Message):
             cl.CustomElement(
                 name="AnswerView",
                 display="inline",
-                props={"blocks": rendered["blocks"]},
+                props={
+                    "blocks": rendered["blocks"],
+                    "sources": rendered["sources"],
+                    "copyText": rendered["copy_text"],
+                },
             )
         )
     await cl.Message(content=fallback_markdown, elements=elements).send()
-    messages.append(AIMessage(content=fallback_markdown))
+    # Token saving: the next turn resends history to the model, so keep the
+    # compact tagged answer (a few tokens per citation) instead of the rendered
+    # Markdown, which repeats every quoted verse and narration in full.
+    messages.append(AIMessage(content=final_answer if rendered["has_cards"] else fallback_markdown))
     cl.user_session.set("messages", messages)

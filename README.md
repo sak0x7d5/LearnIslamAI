@@ -16,6 +16,38 @@ does not replace qualified scholars, and can produce incomplete or incorrect
 answers. Verify citations in a trusted edition and consult qualified scholarship
 for religious rulings or consequential decisions.
 
+## How an answer is built
+
+```mermaid
+flowchart LR
+    Q[Question] --> S[Search tools<br/>FAISS + BGE embeddings]
+    S -->|"records with references<br/>(Q-2-255, H-...)"| M[AI model]
+    M -->|"prose + reference tags<br/>&lt;quran ref=&quot;Q-2-255&quot;/&gt;"| R[Renderer<br/>answer_rendering.py]
+    S -->|"exact text, Arabic, grading,<br/>links, nearby verses"| R
+    R --> C[Source cards + numbered sources]
+```
+
+The model only decides *which* retrieved record to show; the app fills in the
+text itself from the local corpus. Quotes are therefore always word-for-word,
+and the model does not spend output tokens retyping them (an average verse is
+about 35 tokens and an average narration about 107; the tag is about 10–14).
+
+Each card shows the Arabic (Quran, when the Tanzil file is present), the
+English, a grading badge (Hadith), the surrounding verses on request, a
+"Verify" link to quran.com or sunnah.com, and copy options. See
+[docs/UI_UX_CHANGES.md](docs/UI_UX_CHANGES.md) for what changed and why.
+
+### Arabic Quran text
+
+Run this once to download the Tanzil Uthmani text (CC BY 3.0, kept unchanged)
+into `src/data/quran/arabic/`:
+
+```powershell
+uv run python scripts/fetch_tanzil_arabic.py
+```
+
+Without it, Quran cards show English only.
+
 ## v0.1 scope
 
 - Windows 10/11, Python 3.12, and a reproducible `uv.lock` environment

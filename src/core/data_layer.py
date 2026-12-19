@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from chainlit.data.sql_alchemy import SQLAlchemyDataLayer
@@ -10,9 +11,59 @@ from sqlalchemy.orm import sessionmaker
 
 ANSWER_VIEW_NAME = "AnswerView"
 ANSWER_BLOCK_KINDS = {"markdown", "quran", "hadith"}
+CARD_TEXT_FIELDS = ("title", "locator", "grading", "grade_label", "translation", "arabic")
+GRADE_CLASSES = {"sahih", "hasan", "daif", "fabricated", "other"}
+TRUSTED_LINK = re.compile(r"https://(?:quran\.com|sunnah\.com)/[A-Za-z0-9:/-]+")
+MAX_COPY_TEXT = 50_000
 
 
-def sanitize_answer_view_props(props: Any) -> dict[str, list[dict[str, Any]]]:
+def _positive_int(value: Any) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return None
+
+
+def _trusted_link(value: Any) -> str | None:
+    return value if isinstance(value, str) and TRUSTED_LINK.fullmatch(value) else None
+
+
+def _verses(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    verses: list[dict[str, Any]] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        number, text = _positive_int(item.get("number")), item.get("text")
+        if number is None or not isinstance(text, str) or not text.strip():
+            continue
+        verse: dict[str, Any] = {"number": number, "text": text.strip()}
+        arabic = item.get("arabic")
+        if isinstance(arabic, str) and arabic.strip():
+            verse["arabic"] = arabic.strip()
+        verses.append(verse)
+    return verses
+
+
+def _sources(value: Any) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    sources: list[dict[str, Any]] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        number = _positive_int(item.get("number"))
+        title, locator = item.get("title"), item.get("locator")
+        if number is None or not isinstance(title, str) or not isinstance(locator, str):
+            continue
+        source: dict[str, Any] = {"number": number, "title": title, "locator": locator}
+        if link := _trusted_link(item.get("url")):
+            source["url"] = link
+        sources.append(source)
+    return sources
+
+
+def sanitize_answer_view_props(props: Any) -> dict[str, Any]:
     """Keep only the fixed, text-only AnswerView payload understood by the UI."""
 
     if not isinstance(props, dict) or not isinstance(props.get("blocks"), list):
@@ -29,13 +80,28 @@ def sanitize_answer_view_props(props: Any) -> dict[str, list[dict[str, Any]]]:
 
         block: dict[str, Any] = {"kind": kind, "text": text}
         if kind != "markdown":
-            for field in ("title", "locator", "grading"):
+            for field in CARD_TEXT_FIELDS:
                 value = candidate.get(field)
                 if isinstance(value, str) and value.strip():
                     block[field] = value.strip()
+            if candidate.get("grade_class") in GRADE_CLASSES:
+                block["grade_class"] = candidate["grade_class"]
+            if source := _positive_int(candidate.get("source")):
+                block["source"] = source
+            if link := _trusted_link(candidate.get("url")):
+                block["url"] = link
+            for field in ("verses", "context_before", "context_after"):
+                if verses := _verses(candidate.get(field)):
+                    block[field] = verses
         blocks.append(block)
 
-    return {"blocks": blocks}
+    sanitized: dict[str, Any] = {"blocks": blocks}
+    if sources := _sources(props.get("sources")):
+        sanitized["sources"] = sources
+    copy_text = props.get("copyText")
+    if isinstance(copy_text, str) and copy_text.strip():
+        sanitized["copyText"] = copy_text[:MAX_COPY_TEXT]
+    return sanitized
 
 
 class IslamAIDataLayer(SQLAlchemyDataLayer):

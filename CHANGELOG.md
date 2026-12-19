@@ -9,6 +9,24 @@ first public release.
 
 ### Added
 
+- Reference-only citations: the model writes `<quran ref="Q-2-255"/>` and the
+  app inserts the exact verse or narration, so quotes are always verbatim and the
+  model no longer spends output tokens retyping them. Wrapped excerpts still work.
+- Consecutive whole verses merge into one card (for example Quran 2:255–257).
+- Chat history keeps the compact tagged answer instead of every quote in full;
+  citations from earlier turns stay citable through a per-chat record cache.
+- Source cards: numbered source badges, Hadith grading badges (with "Graded
+  differently" when graders disagree), translation name, "Context" for the
+  surrounding verses, "Verify" links to quran.com and to sunnah.com for
+  collections whose numbering was checked, and a copy menu (with citation,
+  English only, Arabic only, Markdown quote).
+- Optional Uthmani Arabic above Quran translations from the Tanzil Quran Text
+  (CC BY 3.0, kept verbatim), fetched with `scripts/fetch_tanzil_arabic.py`.
+- A numbered Sources list under each answer with "Copy answer" (plain text with
+  sources), and a Sources section in the Markdown fallback.
+- Four starter questions and a rewritten Readme panel that explains how answers
+  are built.
+
 - Reproducible Windows bootstrap using pinned `uv`, Python 3.12, CPU PyTorch,
   SentenceTransformers, and CPU FAISS.
 - Validated English corpus manifest, first-run indexing progress, staged updates,
