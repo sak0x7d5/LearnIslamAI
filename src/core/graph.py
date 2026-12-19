@@ -17,7 +17,7 @@ from core.citations import (
     deduplicate_citations,
     format_tool_content,
 )
-from core.config import DEFAULT_LLM_MODEL
+from core.config import DEFAULT_LLM_MODEL, OPENROUTER_BASE_URL
 from core.coordinator import RAGCoordinator
 from core.source_manager import SourceManager
 
@@ -135,11 +135,40 @@ def _route_after_chatbot(state: GraphState) -> str:
     return "tools" if getattr(latest, "tool_calls", None) else "end"
 
 
+def make_chat_model(
+    provider: str,
+    api_key: SecretStr,
+    model_name: str,
+    **kwargs: Any,
+) -> Any:
+    """Create the answer model. Both providers support the same tool calling."""
+    if provider == "openrouter":
+        # Imported lazily so local Gemini-only installs never load the OpenAI client.
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=model_name,
+            temperature=0,
+            api_key=api_key,
+            base_url=OPENROUTER_BASE_URL,
+            **kwargs,
+        )
+    if provider != "google":
+        raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
+    return ChatGoogleGenerativeAI(
+        model=model_name,
+        temperature=0,
+        google_api_key=api_key,
+        **kwargs,
+    )
+
+
 def build_graph(
     *,
     api_key: SecretStr,
     coordinator: RAGCoordinator,
     model_name: str = DEFAULT_LLM_MODEL,
+    provider: str = "google",
 ):
     """Build a session graph only after a validated Google API key is available."""
     active_data_dir = coordinator.quran_dir.parents[1]
@@ -151,11 +180,7 @@ def build_graph(
             allowed_roots=(active_data_dir,),
         ),
     )
-    llm = ChatGoogleGenerativeAI(
-        model=model_name,
-        temperature=0,
-        google_api_key=api_key,
-    )
+    llm = make_chat_model(provider, api_key, model_name)
     chatbot = make_chatbot(llm.bind_tools(tools))
 
     builder = StateGraph(GraphState)

@@ -89,3 +89,26 @@ DEFAULT_MODEL_INSTRUCTION = "Represent this sentence for searching relevant pass
 DEFAULT_EMBEDDING_DIMENSION = 384
 DEFAULT_LLM_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 CORPUS_UPDATE_MANIFEST_URL = os.environ.get("ISLAMAI_CORPUS_MANIFEST_URL", "").strip()
+
+
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    return int(raw) if raw else default
+
+
+# Public hosting (see DEPLOYMENT.md). Local Windows use leaves all of this unset.
+# In public mode visitors are anonymous: no login, no shared chat history, and
+# the answer-service key comes only from the server environment, never the UI.
+PUBLIC_MODE = _env_flag("ISLAMAI_PUBLIC")
+MAX_MESSAGES_PER_CHAT = _env_int("ISLAMAI_MAX_MESSAGES_PER_CHAT", 20)
+MAX_MESSAGES_PER_DAY = _env_int("ISLAMAI_MAX_MESSAGES_PER_DAY", 300)
+
+# Answer-model provider: "google" (direct Gemini API, the original default) or
+# "openrouter" (OpenAI-compatible gateway; can serve the same Gemini model).
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "google").strip().lower() or "google"
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "google/gemini-3.1-flash-lite").strip()
