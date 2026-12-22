@@ -9,7 +9,6 @@ import chainlit as cl
 import chainlit.config as chainlit_config
 from chainlit.utils import utc_now
 from langchain_core.messages import AIMessage, HumanMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import SecretStr
 
 from core.answer_rendering import render_semantic_answer
@@ -20,12 +19,17 @@ from core.config import (
     DB_PATH,
     DB_URL,
     DEFAULT_LLM_MODEL,
+    LLM_PROVIDER,
+    MAX_MESSAGES_PER_CHAT,
+    MAX_MESSAGES_PER_DAY,
+    OPENROUTER_MODEL,
+    PUBLIC_MODE,
     ROOT_DIR,
     logger,
 )
 from core.data_layer import IslamAIDataLayer
 from core.database import initialize_database
-from core.graph import build_graph
+from core.graph import build_graph, make_chat_model
 from core.graph_events import collect_graph_run
 from core.knowledge_base import (
     HttpCorpusUpdateClient,
@@ -40,9 +44,13 @@ from core.message_utils import (
 )
 from core.startup_status import StartupStatus, describe_failure
 from core.tool_steps import ToolStepPresenter
+from core.usage_limits import DailyMessageBudget
 
 
 _env_file = EnvFileService(ROOT_DIR / ".env")
+_llm_model = OPENROUTER_MODEL if LLM_PROVIDER == "openrouter" else DEFAULT_LLM_MODEL
+_llm_key_name = "OPENROUTER_API_KEY" if LLM_PROVIDER == "openrouter" else "GOOGLE_API_KEY"
+_provider_label = "OpenRouter" if LLM_PROVIDER == "openrouter" else "Google"
 
 
 def ensure_auth_secret() -> str:
@@ -58,12 +66,7 @@ def ensure_auth_secret() -> str:
 async def validate_google_api_key(key: SecretStr) -> ValidationResult:
     """Make a minimal request and return only non-secret diagnostic text."""
     try:
-        model = ChatGoogleGenerativeAI(
-            model=DEFAULT_LLM_MODEL,
-            temperature=0,
-            google_api_key=key,
-            max_retries=0,
-        )
+        model = make_chat_model(LLM_PROVIDER, key, _llm_model, max_retries=0)
         await asyncio.wait_for(
             model.ainvoke([HumanMessage(content="Reply with the single word OK.")]),
             timeout=30,
@@ -74,11 +77,12 @@ async def validate_google_api_key(key: SecretStr) -> ValidationResult:
         safe_type = type(exc).__name__
         normalized = str(status_code).lower() if status_code is not None else ""
         if normalized in {"400", "401", "403", "unauthenticated", "permission_denied"}:
-            return ValidationResult("invalid", "Google rejected this API key.")
-        logger.warning("Google API-key validation was unavailable (%s).", safe_type)
+            return ValidationResult("invalid", f"{_provider_label} rejected this API key.")
+        logger.warning("%s API-key validation was unavailable (%s).", _provider_label, safe_type)
         return ValidationResult(
             "unavailable",
-            "The key could not be validated because Google was unavailable. Check the network and try again.",
+            f"The key could not be validated because {_provider_label} was unavailable. "
+            "Check the network and try again.",
         )
 
 
@@ -87,7 +91,8 @@ initialize_database(str(DB_PATH))
 CHAINLIT_FILES_DIR.mkdir(parents=True, exist_ok=True)
 chainlit_config.FILES_DIRECTORY = CHAINLIT_FILES_DIR
 
-_api_keys = ApiKeyService(_env_file, validate_google_api_key)
+_api_keys = ApiKeyService(_env_file, validate_google_api_key, key_name=_llm_key_name)
+_daily_budget = DailyMessageBudget(MAX_MESSAGES_PER_DAY)
 _knowledge_base = KnowledgeBaseService()
 _knowledge_base_task_lock = asyncio.Lock()
 _corpus_update_flow_lock = asyncio.Lock()
@@ -120,15 +125,21 @@ def _consume_task_result(task: asyncio.Task[Any]) -> None:
         logger.warning("Background knowledge-base setup failed (%s).", describe_failure(failure))
 
 
-@cl.data_layer
 def get_data_layer():
     return IslamAIDataLayer(conninfo=DB_URL)
 
 
-@cl.header_auth_callback
 def header_auth_callback(headers: dict[str, str]):
     # Safe only because the supported launcher binds Chainlit to 127.0.0.1.
     return cl.User(identifier="local-user", metadata={"role": "local"})
+
+
+# Saved chat history belongs to the single local user. A public deployment has
+# no accounts, so it registers neither hook: every visitor gets a private,
+# unsaved chat instead of sharing the one "local-user" history.
+if not PUBLIC_MODE:
+    cl.data_layer(get_data_layer)
+    cl.header_auth_callback(header_auth_callback)
 
 
 class BootstrapProgress:
@@ -273,6 +284,17 @@ async def _ensure_google_key() -> SecretStr | None:
     if _validated_key is not None:
         return _validated_key
     existing = _api_keys.read()
+    if PUBLIC_MODE:
+        # Visitors must never be asked for, or able to replace, the server's key.
+        if existing is None:
+            logger.error("%s is not set; public mode cannot answer.", _llm_key_name)
+            return None
+        result = await _api_keys.validate(existing)
+        if not result.is_valid:
+            logger.error("Server %s failed validation (%s).", _llm_key_name, result.status)
+            return None
+        _validated_key = existing
+        return existing
     if existing is not None:
         status_message = _internal(
             cl.Message(content="Validating the saved Gemini API key with Google…")
@@ -523,7 +545,8 @@ async def _ensure_runtime() -> bool:
             _runtime_graph = build_graph(
                 api_key=key,
                 coordinator=_knowledge_base.coordinator,
-                model_name=DEFAULT_LLM_MODEL,
+                model_name=_llm_model,
+                provider=LLM_PROVIDER,
             )
     cl.user_session.set("runtime_ready", True)
     return True
@@ -553,6 +576,7 @@ async def set_starters():
 @cl.on_chat_start
 async def on_chat_start():
     cl.user_session.set("messages", [])
+    cl.user_session.set("question_count", 0)
     cl.user_session.set("runtime_ready", _runtime_graph is not None)
     await _ensure_knowledge_base(interactive_retry=False)
 
@@ -593,6 +617,23 @@ async def on_message(message: cl.Message):
             )
         ).send()
         return
+
+    if PUBLIC_MODE:
+        # Protect the shared API credit: cap each chat and the whole site per day.
+        question_count = int(cl.user_session.get("question_count") or 0)
+        if question_count >= MAX_MESSAGES_PER_CHAT:
+            await _internal(
+                cl.Message(content="This chat reached its question limit. Start a new chat.")
+            ).send()
+            return
+        if not _daily_budget.try_consume():
+            await _internal(
+                cl.Message(
+                    content="IslamAI reached today's question limit. Please come back tomorrow."
+                )
+            ).send()
+            return
+        cl.user_session.set("question_count", question_count + 1)
 
     messages = list(cl.user_session.get("messages") or [])
     messages.append(HumanMessage(content=message.content))

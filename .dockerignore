@@ -1,0 +1,12 @@
+.git
+.venv
+.github
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.files
+tests
+install_windows.ps1
+start_windows.bat
+**/.env
+deploy/
