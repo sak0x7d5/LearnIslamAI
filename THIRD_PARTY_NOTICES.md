@@ -35,6 +35,19 @@ contains only verse keys and text. It does not include translator, publisher,
 source URL, revision, attribution terms, or a license. Do not infer permission
 from the availability of similar text in unrelated Quran APIs.
 
+## Arabic Quran text (display only)
+
+| Local asset | Edition | Records | Upstream source | Status |
+| --- | --- | ---: | --- | --- |
+| `src/data/quran/arabic/quran-uthmani.txt` | Tanzil Quran Text, Uthmani | 6,236 | [tanzil.net download](https://tanzil.net/download/), fetched by `scripts/fetch_tanzil_arabic.py` | Licensed: Creative Commons Attribution 3.0 |
+
+The Tanzil text may be copied and redistributed, but not changed. Every copy
+must keep Tanzil's copyright notice (it is stored at the end of the file) and
+credit Tanzil with a link to tanzil.net. IslamAI keeps the file byte-for-byte,
+shows the credit in the app's Readme panel, and only displays the text above
+the English translation; it is not embedded, searched, or sent to a model. If
+the file is absent, the app shows English only.
+
 ## English Hadith editions
 
 The legacy downloader and manifest trace the following files to the versioned

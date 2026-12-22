@@ -1,18 +1,40 @@
 # IslamAI
 
-Search the bundled English Quran and Hadith collections and receive a
-source-grounded answer with citations.
+Ask a question about the Quran or Hadith and get an answer built only from the
+sources it finds, with every verse and narration shown in full and linked.
 
-## Before you ask
+## How it works
 
-- IslamAI searches local sources, then sends your question and selected excerpts
-  to Google Gemini.
-- Search activity stays in one expandable row, while direct Quran and Hadith
-  excerpts are shown in locally rendered source cards.
-- Verify citations in a trusted edition. AI output can be incomplete or wrong.
-- IslamAI is **not a fatwa authority** or a substitute for qualified scholarship.
-- This v0.1 application is designed for one user on this computer and should not
-  be exposed to a network.
+1. **Search.** Your question is turned into one or more precise searches over
+   the bundled English Quran and ten Hadith collections (local FAISS index, BGE
+   embeddings).
+2. **Answer.** An AI model reads only the passages that were found and writes a
+   short answer. It cites a passage by its reference, for example `Quran 2:255`.
+3. **Render.** IslamAI fills in each cited passage itself, from the source files,
+   so quotes are always word-for-word and never retyped by the model.
 
-Try asking about a teaching, narrator, verse, or theme. Specific wording usually
-produces the strongest source matches.
+## On every source card
+
+- **Arabic and English.** Quran cards show the Uthmani Arabic above the Sahih
+  International translation. Consecutive verses are joined into one card.
+- **Grading.** Hadith cards show a coloured badge for the grading. If graders
+  disagree, the badge says so, and every grader is listed underneath.
+- **Context.** Open the verses just before and after a Quran passage.
+- **Verify.** Open the passage on quran.com or sunnah.com, where the numbering
+  matches.
+- **Copy.** Copy the text with its citation, the English or Arabic alone, or a
+  Markdown quote. **Copy answer** under the sources copies everything.
+
+## Please keep in mind
+
+- IslamAI is **not a fatwa authority** and not a substitute for qualified
+  scholarship. AI output can be incomplete or wrong.
+- Verify citations in a trusted printed or online edition.
+- Your question and the passages found are sent to the configured AI model
+  provider to write the answer.
+
+Specific wording, names and themes give the best matches.
+
+Arabic Quran text: Tanzil Quran Text (Uthmani), © Tanzil Project, used
+unchanged under the Creative Commons Attribution 3.0 licence.
+Source: [tanzil.net](https://tanzil.net).

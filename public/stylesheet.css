@@ -1,3 +1,7 @@
+/* Amiri Quran renders the Tanzil Uthmani text on Quran cards. If it cannot be
+   loaded, the cards fall back to installed Arabic fonts. */
+@import url("https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap");
+
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }

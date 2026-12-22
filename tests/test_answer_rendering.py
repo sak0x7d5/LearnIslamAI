@@ -201,6 +201,15 @@ def test_artifact_is_allowlisted_and_does_not_leak_local_paths():
         "title": "Sahih al-Bukhari",
         "locator": "Hadith 1",
         "grading": "Sahih",
+        "source": 1,
+        "url": None,
+        "grade_class": None,
+        "grade_label": None,
+        "translation": None,
+        "arabic": None,
+        "verses": None,
+        "context_before": [],
+        "context_after": [],
     }
     assert "source_file" not in block
     assert "id" not in block

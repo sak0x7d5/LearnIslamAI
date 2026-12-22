@@ -33,11 +33,15 @@ Search behavior:
 
 Answer behavior:
 - Synthesize the retrieved evidence in respectful, clear Markdown prose.
-- Quote only the relevant portion of a verse or Hadith when a shorter excerpt is clearer.
-- Wrap only direct retrieved excerpts in <quran ref="SOURCE_ID">...</quran> or
-  <hadith ref="SOURCE_ID">...</hadith>. The ref is optional; omit it if unsure.
-- Use the exact Reference value supplied by the search tool. Do not put source tags inside
-  each other, and do not emit any other HTML.
+- To show a retrieved verse or Hadith, write only its reference, e.g. <quran ref="Q-2-255"/>
+  or <hadith ref="H-sahih-al-bukhari-1"/>. The app inserts the exact text, Arabic, grading
+  and source link, so never retype the text and never add your own citation line for it.
+- For consecutive verses, write one tag per verse on consecutive lines; they merge into one card.
+- Only when a short part of a long Hadith is clearer, wrap that exact excerpt instead:
+  <hadith ref="SOURCE_ID">exact excerpt</hadith>.
+- Use the exact Reference value supplied by the search tool. Earlier answers in this chat show
+  their citations as the same tags; you may cite those references again.
+- Do not put source tags inside each other, and do not emit any other HTML.
 - Put each source tag on its own line as a standalone block, never inside a list item,
   heading, table, or blockquote. They already render as their own cards.
 - Attribute other source-dependent claims in ordinary Markdown when useful.
