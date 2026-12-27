@@ -40,20 +40,37 @@ def test_answer_view_does_not_accept_model_generated_markup_or_dom_code():
 
     assert not any(item in source for item in forbidden)
     assert "candidate.className" not in source
-    assert "candidate.url" not in source
-    assert "href={" not in source
     assert "src={" not in source
+
+
+def test_links_are_allowlisted_and_open_safely():
+    source = ANSWER_VIEW.read_text(encoding="utf-8")
+
+    # Every URL passes through safeLink, which only accepts quran.com and
+    # sunnah.com paths, and every rendered link uses one of those values.
+    assert "safeLink(candidate.url)" in source
+    assert source.count("safeLink(candidate.url)") == source.count("candidate.url") == 2
+    assert (
+        r"const TRUSTED_LINK = /^https:\/\/(?:quran\.com|sunnah\.com)\/[A-Za-z0-9:\/-]+$/;"
+        in source
+    )
+    hrefs = [line.strip() for line in source.splitlines() if "href={" in line]
+    assert hrefs == [
+        "href={block.link}",
+        '<a href={source.link} target="_blank" rel="noopener noreferrer">',
+    ]
+    assert source.count('rel="noopener noreferrer"') == 2
 
 
 def test_source_cards_copy_quote_and_trusted_footer_accessibly():
     source = ANSWER_VIEW.read_text(encoding="utf-8")
 
     assert 'footerItems.join(" · ")' in source
-    assert "`${block.text}\\n\\n${footerText}`" in source
+    assert "`${withArabic}\\n\\n${footerText}`" in source
     assert (
         'const copyTarget = `${variant.label} passage${hasFooter ? " and citation" : ""}`' in source
     )
-    assert "navigator.clipboard.writeText(copyText)" in source
+    assert "navigator.clipboard.writeText(text)" in source
     assert 'type="button"' in source
     assert "aria-label={copyLabel}" in source
     assert "aria-describedby={hasFooter ? captionId : undefined}" in source

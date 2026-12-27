@@ -118,14 +118,14 @@ default_sidebar_state = "open"  # Options: "open", "closed", "hidden"
 confirm_new_chat = true
 
 # Description of the assistant. This is used for HTML tags.
-description = "A local-first Quran and Hadith research assistant with cited sources."
+description = "Ask about the Quran and Hadith and get answers with every verse and narration quoted in full and linked."
 
 # Chain of Thought (CoT) display mode. Can be "hidden", "tool_call" or "full".
 cot = "tool_call"
 
 # Specify a CSS file that can be used to customize the user interface.
 # The CSS file can be served from the public directory or via an external link.
-custom_css = "/public/stylesheet.css?v=0.1.0-answer-view-3"
+custom_css = "/public/stylesheet.css?v=0.2.0-source-cards-1"
 
 # Specify additional attributes for a custom CSS file
 # custom_css_attributes = "media=\"print\""

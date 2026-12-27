@@ -64,7 +64,11 @@ def test_bundled_english_corpus_matches_immutable_manifest():
         assert re.fullmatch(r"[0-9a-f]{40}", asset.source.revision), asset.path
 
     assert sorted(path.name for path in (DATA_ROOT / "hadith").iterdir()) == ["english"]
-    assert sorted(path.name for path in (DATA_ROOT / "quran").iterdir()) == ["english", "metadata"]
+    assert sorted(path.name for path in (DATA_ROOT / "quran").iterdir()) == [
+        "arabic",
+        "english",
+        "metadata",
+    ]
 
 
 def test_corpus_assets_are_exempt_from_line_ending_conversion():

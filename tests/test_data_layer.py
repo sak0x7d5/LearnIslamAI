@@ -43,6 +43,50 @@ def test_answer_view_props_allow_only_fixed_text_fields():
     }
 
 
+def test_answer_view_props_keep_card_extras_and_drop_untrusted_links():
+    props = sanitize_answer_view_props(
+        {
+            "blocks": [
+                {
+                    "kind": "quran",
+                    "text": "Verse",
+                    "title": "Al-Baqarah",
+                    "locator": "Quran 2:255",
+                    "arabic": "ٱللَّهُ",
+                    "translation": "Sahih International",
+                    "source": 1,
+                    "url": "https://quran.com/2/255",
+                    "grade_class": "<b>",
+                    "verses": [{"number": 255, "text": "Verse", "arabic": "ٱللَّهُ"}, {"x": 1}],
+                    "context_before": [{"number": 254, "text": "Before"}],
+                },
+                {"kind": "hadith", "text": "H", "url": "javascript:alert(1)", "source": True},
+            ],
+            "sources": [
+                {
+                    "number": 1,
+                    "title": "Al-Baqarah",
+                    "locator": "Quran 2:255",
+                    "url": "https://evil.example/",
+                },
+                {"number": "2", "title": "x", "locator": "y"},
+            ],
+            "copyText": "Answer",
+        }
+    )
+
+    quran, hadith = props["blocks"]
+    assert quran["arabic"] == "ٱللَّهُ"
+    assert quran["source"] == 1
+    assert quran["url"] == "https://quran.com/2/255"
+    assert "grade_class" not in quran
+    assert quran["verses"] == [{"number": 255, "text": "Verse", "arabic": "ٱللَّهُ"}]
+    assert quran["context_before"] == [{"number": 254, "text": "Before"}]
+    assert hadith == {"kind": "hadith", "text": "H"}
+    assert props["sources"] == [{"number": 1, "title": "Al-Baqarah", "locator": "Quran 2:255"}]
+    assert props["copyText"] == "Answer"
+
+
 def test_answer_view_is_persisted_and_restored_without_blob_storage(tmp_path):
     database = tmp_path / "threads.db"
     with sqlite3.connect(database) as connection:
