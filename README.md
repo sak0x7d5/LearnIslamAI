@@ -121,6 +121,8 @@ $env:ISLAMAI_HOME = "D:\IslamAI"
 
 The value must be an absolute directory and cannot be a drive root.
 
+Hosting it publicly instead of locally? See [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Data, updates, and privacy
 
 The bundled release corpus contains:

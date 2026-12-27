@@ -1,0 +1,25 @@
+# Run from the repository root:  docker compose -f deploy/docker-compose.yml up -d --build
+# Secrets live in deploy/.env (copy deploy/.env.example). Never commit it.
+services:
+  islamai:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - islamai-data:/data
+    # Reachable from this VM only (for curl checks); the tunnel is the public door.
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Read from deploy/.env by Compose; the app's API key is not passed here.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      - islamai
+
+volumes:
+  islamai-data:

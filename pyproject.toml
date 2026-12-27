@@ -22,6 +22,7 @@ dependencies = [
     "langchain-core==1.2.24",
     "langchain-google-genai==4.2.1",
     "langchain-huggingface==1.2.1",
+    "langchain-openai==1.1.12",
     "langchain-text-splitters==1.1.1",
     "langgraph==1.1.4",
     "langgraph-prebuilt==1.0.8",
@@ -49,6 +50,10 @@ required-version = "==0.11.29"
 default-groups = []
 environments = [
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    # Linux targets for the public deployment (see DEPLOYMENT.md): x86_64 for
+    # ordinary VMs/CI, aarch64 for the Oracle Cloud Always Free Ampere VM.
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
 ]
 
 [tool.uv.sources]
